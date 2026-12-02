@@ -1,3 +1,26 @@
+#if GSTARCAD
+using AcApp = Gssoft.Gscad.ApplicationServices.Application;
+
+namespace XcTools.Services
+{
+    /// <summary>浩辰首版不直接复用AutoCAD Ribbon API。</summary>
+    public static class RibbonManager
+    {
+        public static bool IsRibbonLoaded => false;
+
+        public static void LoadRibbon()
+        {
+            App.Log("GstarCAD: Ribbon is not enabled; use XTK/XCI/XCM/XAD commands.");
+        }
+
+        public static void UnloadRibbon()
+        {
+            AcApp.DocumentManager.MdiActiveDocument?.Editor.WriteMessage(
+                "\n浩辰CAD首版未创建 Ribbon，无需卸载。");
+        }
+    }
+}
+#else
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Application;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.EditorInput;
@@ -185,3 +208,4 @@ namespace XcTools.Services
         }
     }
 }
+#endif

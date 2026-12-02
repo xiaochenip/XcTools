@@ -40,5 +40,9 @@ dist/
 # 收集旧版工具脚本（本地工具，不入库）
 收集旧版DLL.bat
 
-# AutoCAD 引用程序集（从 AutoCAD 安装目录复制，不入库）
+# AutoCAD 引用程序集（从 AutoCAD / 浩辰CAD 安装目录或 SDK 复制，不入库）
 ref/**/*.dll
+
+# 开发代理生成的文档与本地截图（不入库）
+.trae/documents/
+.screenshots/

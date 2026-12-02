@@ -3,13 +3,15 @@
   <!-- net48 可用性探测：ref\net48\ 目录放入旧版 AutoCAD（2021-2024）的
        acmgd/acdbmgd/accoremgd/AdWindows 四个 DLL 后，net48 目标自动参与编译；
        没有则只编译 net8（AutoCAD 2025/2026）。 -->
-  <PropertyGroup Condition="Exists('ref\net48\acmgd.dll') AND Exists('ref\net48\acdbmgd.dll')">
-    <Net48Available>true</Net48Available>
+  <PropertyGroup>
+    <CadHost Condition="'$(CadHost)' == ''">AutoCAD</CadHost>
+    <Net48Available Condition="'$(CadHost)' == 'AutoCAD' AND Exists('ref\net48\acmgd.dll') AND Exists('ref\net48\acdbmgd.dll')">true</Net48Available>
   </PropertyGroup>
 
   <PropertyGroup>
-    <TargetFrameworks Condition="'$(Net48Available)' == 'true'">net8.0-windows;net48</TargetFrameworks>
-    <TargetFrameworks Condition="'$(Net48Available)' != 'true'">net8.0-windows</TargetFrameworks>
+    <TargetFrameworks Condition="'$(CadHost)' == 'GstarCAD'">net8.0-windows</TargetFrameworks>
+    <TargetFrameworks Condition="'$(CadHost)' == 'AutoCAD' AND '$(Net48Available)' == 'true'">net8.0-windows;net48</TargetFrameworks>
+    <TargetFrameworks Condition="'$(CadHost)' == 'AutoCAD' AND '$(Net48Available)' != 'true'">net8.0-windows</TargetFrameworks>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
@@ -17,45 +19,49 @@
     <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
     <AssemblyName>XcTools</AssemblyName>
     <RootNamespace>XcTools</RootNamespace>
-    <OutputPath>bin\$(Configuration)\$(TargetFramework)\</OutputPath>
-    <IntermediateOutputPath>obj\$(Configuration)\$(TargetFramework)\</IntermediateOutputPath>
+    <Version>1.1.0</Version>
+    <OutputPath Condition="'$(CadHost)' == 'AutoCAD'">bin\$(Configuration)\$(TargetFramework)\</OutputPath>
+    <OutputPath Condition="'$(CadHost)' == 'GstarCAD'">bin\$(Configuration)\gstar\$(TargetFramework)\</OutputPath>
+    <IntermediateOutputPath Condition="'$(CadHost)' == 'AutoCAD'">obj\$(Configuration)\$(TargetFramework)\</IntermediateOutputPath>
+    <IntermediateOutputPath Condition="'$(CadHost)' == 'GstarCAD'">obj\$(Configuration)\gstar\$(TargetFramework)\</IntermediateOutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <LangVersion>latest</LangVersion>
+    <DefineConstants Condition="'$(CadHost)' == 'GstarCAD'">$(DefineConstants);GSTARCAD</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- ============ net8 目标：AutoCAD 2025/2026 ============ -->
-    <Reference Include="acdbmgd.dll" Condition="'$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Program Files\AutoCAD 2026\acdbmgd.dll')">
+    <Reference Include="acdbmgd.dll" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Program Files\AutoCAD 2026\acdbmgd.dll')">
       <HintPath>D:\Program Files\AutoCAD 2026\acdbmgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="acmgd.dll" Condition="'$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Program Files\AutoCAD 2026\acmgd.dll')">
+    <Reference Include="acmgd.dll" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Program Files\AutoCAD 2026\acmgd.dll')">
       <HintPath>D:\Program Files\AutoCAD 2026\acmgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="accoremgd.dll" Condition="'$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Program Files\AutoCAD 2026\accoremgd.dll')">
+    <Reference Include="accoremgd.dll" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Program Files\AutoCAD 2026\accoremgd.dll')">
       <HintPath>D:\Program Files\AutoCAD 2026\accoremgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="AdWindows.dll" Condition="'$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Program Files\AutoCAD 2026\AdWindows.dll')">
+    <Reference Include="AdWindows.dll" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Program Files\AutoCAD 2026\AdWindows.dll')">
       <HintPath>D:\Program Files\AutoCAD 2026\AdWindows.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <!-- 2025版本作为备选 -->
-    <Reference Include="acdbmgd.dll" Condition="'$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Software\Autodesk\AutoCAD 2025\acdbmgd.dll')">
+    <Reference Include="acdbmgd.dll" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Software\Autodesk\AutoCAD 2025\acdbmgd.dll')">
       <HintPath>D:\Software\Autodesk\AutoCAD 2025\acdbmgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="acmgd.dll" Condition="'$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Software\Autodesk\AutoCAD 2025\acmgd.dll')">
+    <Reference Include="acmgd.dll" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Software\Autodesk\AutoCAD 2025\acmgd.dll')">
       <HintPath>D:\Software\Autodesk\AutoCAD 2025\acmgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="accoremgd.dll" Condition="'$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Software\Autodesk\AutoCAD 2025\accoremgd.dll')">
+    <Reference Include="accoremgd.dll" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Software\Autodesk\AutoCAD 2025\accoremgd.dll')">
       <HintPath>D:\Software\Autodesk\AutoCAD 2025\accoremgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="AdWindows.dll" Condition="'$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Software\Autodesk\AutoCAD 2025\AdWindows.dll')">
+    <Reference Include="AdWindows.dll" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net8.0-windows' AND Exists('D:\Software\Autodesk\AutoCAD 2025\AdWindows.dll')">
       <HintPath>D:\Software\Autodesk\AutoCAD 2025\AdWindows.dll</HintPath>
       <Private>False</Private>
     </Reference>
@@ -63,32 +69,56 @@
     <!-- ============ net48 目标：AutoCAD 2021-2024 ============
          从任意一台装有旧版 AutoCAD 的机器，把安装根目录下的四个 DLL
          拷入本项目 ref\net48\ 即可（用 2021 的编译可兼容 2021-2024 全系） -->
-    <Reference Include="acdbmgd" Condition="'$(TargetFramework)' == 'net48' AND Exists('ref\net48\acdbmgd.dll')">
+    <Reference Include="acdbmgd" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net48' AND Exists('ref\net48\acdbmgd.dll')">
       <HintPath>ref\net48\acdbmgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="acmgd" Condition="'$(TargetFramework)' == 'net48' AND Exists('ref\net48\acmgd.dll')">
+    <Reference Include="acmgd" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net48' AND Exists('ref\net48\acmgd.dll')">
       <HintPath>ref\net48\acmgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="accoremgd" Condition="'$(TargetFramework)' == 'net48' AND Exists('ref\net48\accoremgd.dll')">
+    <Reference Include="accoremgd" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net48' AND Exists('ref\net48\accoremgd.dll')">
       <HintPath>ref\net48\accoremgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="AdWindows" Condition="'$(TargetFramework)' == 'net48' AND Exists('ref\net48\AdWindows.dll')">
+    <Reference Include="AdWindows" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net48' AND Exists('ref\net48\AdWindows.dll')">
       <HintPath>ref\net48\AdWindows.dll</HintPath>
       <Private>False</Private>
     </Reference>
 
     <!-- net48 额外框架程序集（InputBox 用 VB；dynamic 用 Microsoft.CSharp；.cuix ZIP 生成需要压缩） -->
-    <Reference Include="Microsoft.VisualBasic" Condition="'$(TargetFramework)' == 'net48'" />
-    <Reference Include="Microsoft.CSharp" Condition="'$(TargetFramework)' == 'net48'" />
-    <Reference Include="System.IO.Compression" Condition="'$(TargetFramework)' == 'net48'" />
-    <Reference Include="System.IO.Compression.FileSystem" Condition="'$(TargetFramework)' == 'net48'" />
+    <Reference Include="Microsoft.VisualBasic" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net48'" />
+    <Reference Include="Microsoft.CSharp" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net48'" />
+    <Reference Include="System.IO.Compression" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net48'" />
+    <Reference Include="System.IO.Compression.FileSystem" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net48'" />
   </ItemGroup>
 
+  <!-- ============ net8 目标：浩辰CAD 2025+ ============ -->
+  <ItemGroup Condition="'$(CadHost)' == 'GstarCAD'">
+    <Reference Include="GcCoreMgd" Condition="'$(TargetFramework)' == 'net8.0-windows' AND Exists('ref\gstar\net8\GcCoreMgd.dll')">
+      <HintPath>ref\gstar\net8\GcCoreMgd.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="GcDbMgd" Condition="'$(TargetFramework)' == 'net8.0-windows' AND Exists('ref\gstar\net8\GcDbMgd.dll')">
+      <HintPath>ref\gstar\net8\GcDbMgd.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="GcMgd" Condition="'$(TargetFramework)' == 'net8.0-windows' AND Exists('ref\gstar\net8\GcMgd.dll')">
+      <HintPath>ref\gstar\net8\GcMgd.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="ValidateCadHost" BeforeTargets="ResolveReferences">
+    <Error Condition="'$(CadHost)' != 'AutoCAD' AND '$(CadHost)' != 'GstarCAD'" Text="不支持的 CadHost='$(CadHost)'，仅允许 AutoCAD 或 GstarCAD。" />
+    <Error Condition="'$(CadHost)' == 'GstarCAD' AND '$(TargetFramework)' != 'net8.0-windows'" Text="浩辰CAD首版仅支持 TargetFramework=net8.0-windows（浩辰CAD 2025+）。" />
+    <Error Condition="'$(CadHost)' == 'GstarCAD' AND !Exists('ref\gstar\net8\GcCoreMgd.dll')" Text="缺少浩辰引用 ref\gstar\net8\GcCoreMgd.dll，请从官方2026 SDK提取。" />
+    <Error Condition="'$(CadHost)' == 'GstarCAD' AND !Exists('ref\gstar\net8\GcDbMgd.dll')" Text="缺少浩辰引用 ref\gstar\net8\GcDbMgd.dll，请从官方2026 SDK提取。" />
+    <Error Condition="'$(CadHost)' == 'GstarCAD' AND !Exists('ref\gstar\net8\GcMgd.dll')" Text="缺少浩辰引用 ref\gstar\net8\GcMgd.dll，请从官方2026 SDK提取。" />
+  </Target>
+
   <!-- 自动搜索AutoCAD安装目录的目标（仅 net8 目标使用） -->
-  <Target Name="FindAutoCADReferences" BeforeTargets="ResolveReferences" Condition="'$(TargetFramework)' == 'net8.0-windows'">
+  <Target Name="FindAutoCADReferences" BeforeTargets="ResolveReferences" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net8.0-windows'">
     <!-- 定义AutoCAD常见安装模式 -->
     <PropertyGroup>
       <AutoCADPattern>Autodesk\AutoCAD</AutoCADPattern>

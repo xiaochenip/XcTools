@@ -1,9 +1,20 @@
+#if GSTARCAD
+using AcApp = Gssoft.Gscad.ApplicationServices.Application;
+using Gssoft.Gscad.ApplicationServices;
+using Gssoft.Gscad.DatabaseServices;
+using Gssoft.Gscad.EditorInput;
+using Gssoft.Gscad.Geometry;
+using Gssoft.Gscad.Runtime;
+using CadRuntimeException = Gssoft.Gscad.Runtime.Exception;
+#else
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Application;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Geometry;
 using Autodesk.AutoCAD.Runtime;
+using CadRuntimeException = Autodesk.AutoCAD.Runtime.Exception;
+#endif
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -911,12 +922,16 @@ namespace XcTools.Commands
             try
             {
                 Editor ed = AcApp.DocumentManager.MdiActiveDocument.Editor;
+#if GSTARCAD
+                Services.CuixManager.UnloadMenu();
+#else
                 ed.WriteMessage("\n正在卸载小辰CAD工具箱菜单栏...");
                 
                 // 使用-menucmd命令卸载菜单
                 ed.Command("menucmd", "P11=-");
                 
                 ed.WriteMessage("\n小辰CAD工具箱菜单栏已成功卸载！");
+#endif
             }
             catch (System.Exception ex)
             {
@@ -932,6 +947,13 @@ namespace XcTools.Commands
             try
             {
                 Editor ed = AcApp.DocumentManager.MdiActiveDocument.Editor;
+#if GSTARCAD
+                const string hostName = "浩辰CAD";
+                const string startupFileName = "gcad.lsp";
+#else
+                const string hostName = "AutoCAD";
+                const string startupFileName = "acad.lsp";
+#endif
                 ed.WriteMessage("\n正在移除小辰CAD工具箱开机自动加载...");
 
                 int files = App.UnregisterAcadLspLoader();
@@ -941,10 +963,10 @@ namespace XcTools.Commands
                 catch (System.Exception ex) { App.Log($"XCTUNSET: unload menu failed: {ex.Message}"); }
 
                 if (files > 0)
-                    ed.WriteMessage($"\n已清理 {files} 个 acad.lsp 文件，下次启动 AutoCAD 将不再自动加载小辰CAD工具箱。");
+                    ed.WriteMessage($"\n已清理 {files} 个 {startupFileName} 文件，下次启动 {hostName} 将不再自动加载小辰CAD工具箱。");
                 else
                     ed.WriteMessage("\n未发现小辰CAD工具箱的自动加载登记（可能已清理过）。");
-                ed.WriteMessage("\n如需完全卸载，请关闭 AutoCAD 后删除插件文件夹。");
+                ed.WriteMessage($"\n如需完全卸载，请关闭 {hostName} 后删除插件文件夹。");
             }
             catch (System.Exception ex)
             {
@@ -957,7 +979,9 @@ namespace XcTools.Commands
         public void CreateMenu()
         {
             Editor ed = AcApp.DocumentManager.MdiActiveDocument.Editor;
-            
+#if GSTARCAD
+            Services.CuixManager.LoadMenu(firstTimeOnly: false);
+#else
             try
             {
                 ed.WriteMessage("\n正在创建小辰CAD工具箱菜单...");
@@ -1032,7 +1056,7 @@ namespace XcTools.Commands
                     ed.WriteMessage("\n菜单已添加到自定义组 XCTOOLS");
                 }
             }
-            catch (Autodesk.AutoCAD.Runtime.Exception ex)
+            catch (CadRuntimeException ex)
             {
                 ed.WriteMessage($"\n创建菜单错误: {ex.ErrorStatus} - {ex.Message}");
                 ed.WriteMessage("\n请直接使用以下命令：");
@@ -1045,6 +1069,7 @@ namespace XcTools.Commands
             {
                 ed.WriteMessage($"\n创建菜单错误: {ex.Message}");
             }
+#endif
         }
 
         private void TrySetMenuPosition(Editor ed, string menuGroup, string menuName)

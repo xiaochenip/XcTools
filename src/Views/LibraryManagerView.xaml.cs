@@ -1,4 +1,8 @@
+#if GSTARCAD
+using AcApp = Gssoft.Gscad.ApplicationServices.Application;
+#else
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Application;
+#endif
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -1,3 +1,376 @@
+#if GSTARCAD
+using AcApp = Gssoft.Gscad.ApplicationServices.Application;
+using Gssoft.Gscad.ApplicationServices;
+using Gssoft.Gscad.EditorInput;
+using System;
+using System.IO;
+using System.Reflection;
+
+namespace XcTools.Services
+{
+    /// <summary>
+    /// 「小辰CAD工具箱」浩辰CAD经典菜单栏注入。
+    ///
+    /// 浩辰CAD 2025+ 的 COM 菜单对象与 AutoCAD 一致（仅类型名前缀由 Acad 变为 Gcad），
+    /// 因此优先用进程内 COM 直接插入菜单栏；COM 不可用时再降级为
+    /// MENULOAD + MENUCMD 命令方式加载随包分发的 XcTools_Menu.cuix。
+    /// </summary>
+    public static class CuixManager
+    {
+        private const string MenuGroupName = "XCTOOLS";
+        private const string MenuDisplayName = "小辰CAD工具箱";
+        private const string CuixGroupName = "XCTOOLS_MENU";
+        private const string PopMenuUid = "PM_XCTOOLS_MAIN";
+        private const string CuixFileName = "XcTools_Menu.cuix";
+
+        private static bool _isMenuLoaded;
+        public static bool IsMenuLoaded => _isMenuLoaded;
+
+        /// <summary>菜单定义：（显示名, 命令, 该项之后是否加分隔线）</summary>
+        private static readonly (string Name, string Command, bool SepAfter)[] Items =
+        {
+            ("图库管理", "XTK", false),
+            ("连续插入", "XCM", false),
+            ("选图入库", "XCAD", true),
+            ("命令列表", "XCH", false),
+            ("帮助",     "XHP",  true),
+            ("卸载",     "XCTUNSET", false),
+        };
+
+        public static void LoadDefaultInterface()
+        {
+            try { LoadMenu(firstTimeOnly: true); }
+            catch (Exception ex)
+            {
+                App.Log($"CuixManager.LoadDefaultInterface ERROR: {ex.Message}");
+                AcApp.DocumentManager.MdiActiveDocument?.Editor
+                    .WriteMessage($"\n加载界面失败: {ex.Message}");
+            }
+        }
+
+        public static void LoadMenu(bool firstTimeOnly)
+        {
+            App.Log($"CuixManager.LoadMenu(GstarCAD, firstTimeOnly={firstTimeOnly}) START");
+            Document doc = AcApp.DocumentManager.MdiActiveDocument;
+            if (doc == null)
+            {
+                App.Log("CuixManager.LoadMenu: no active document — deferring");
+                return;
+            }
+
+            try
+            {
+                ShowMenuBar();
+
+                if (TryInjectViaCom())
+                {
+                    _isMenuLoaded = true;
+                    App.Log("CuixManager: 浩辰CAD菜单已通过 COM 插入菜单栏。");
+                }
+                else if (TryLoadCuix(doc))
+                {
+                    _isMenuLoaded = true;
+                    App.Log("CuixManager: 浩辰CAD菜单已通过 MENULOAD 加载。");
+                }
+                else
+                {
+                    _isMenuLoaded = false;
+                    App.Log("CuixManager: 浩辰CAD菜单加载失败（COM 与 MENULOAD 均不可用）。");
+                }
+
+                if (!firstTimeOnly)
+                {
+                    doc.Editor.WriteMessage(_isMenuLoaded
+                        ? $"\n「{MenuDisplayName}」菜单已加载，可在菜单栏查看；输入 XCH 查看全部命令。"
+                        : "\n[提示] 菜单栏未能加载，请使用命令 XTK、XCM、XCAD 等调用功能（XCH 查看全部命令）。");
+                }
+            }
+            catch (Exception ex)
+            {
+                _isMenuLoaded = false;
+                App.Log($"CuixManager.LoadMenu ERROR: {ex.Message}\r\n{ex.StackTrace}");
+                try
+                {
+                    doc.Editor.WriteMessage("\n[提示] 菜单栏未能加载，请使用命令 XTK、XCM、XCAD 等调用功能（XCH 查看全部命令）。");
+                }
+                catch { }
+            }
+        }
+
+        public static void UnloadMenu()
+        {
+            try
+            {
+                bool removed = TryRemoveFromMenuBarViaCom();
+                Document doc = AcApp.DocumentManager.MdiActiveDocument;
+                if (doc != null)
+                {
+                    if (!removed)
+                    {
+                        try { doc.Editor.Command("MENUUNLOAD", CuixGroupName); } catch { }
+                    }
+                    doc.Editor.WriteMessage(removed
+                        ? $"\n「{MenuDisplayName}」菜单已卸载。"
+                        : "\n未发现已加载的小辰CAD工具箱菜单。");
+                }
+                _isMenuLoaded = false;
+                App.Log("CuixManager.UnloadMenu COMPLETE");
+            }
+            catch (Exception ex)
+            {
+                App.Log($"CuixManager.UnloadMenu ERROR: {ex.Message}");
+            }
+        }
+
+        public static void LoadCuix(string cuiPath = null) => LoadMenu(firstTimeOnly: false);
+        public static void UnloadCuix() => UnloadMenu();
+
+        // ------------------------------------------------------------
+
+        private static void ShowMenuBar()
+        {
+            try
+            {
+                object v = AcApp.GetSystemVariable("MENUBAR");
+                short cur = v == null ? (short)0 : Convert.ToInt16(v);
+                App.Log($"CuixManager: MENUBAR={cur}");
+                if (cur != 1)
+                {
+                    AcApp.SetSystemVariable("MENUBAR", 1);
+                    App.Log("CuixManager: MENUBAR -> 1（经典菜单栏已打开）");
+                }
+            }
+            catch (Exception ex)
+            {
+                App.Log($"CuixManager.ShowMenuBar ERROR: {ex.Message}");
+            }
+        }
+
+        /// <summary>取得浩辰CAD COM 应用对象（不同版本属性名可能是 AcadApplication 或 GcadApplication）。</summary>
+        private static object GetComApplication()
+        {
+            Type t = typeof(AcApp);
+            foreach (string name in new[] { "AcadApplication", "GcadApplication" })
+            {
+                try
+                {
+                    PropertyInfo p = t.GetProperty(name, BindingFlags.Public | BindingFlags.Static);
+                    if (p != null) return p.GetValue(null);
+                }
+                catch (Exception ex)
+                {
+                    App.Log($"CuixManager.GetComApplication({name}) ERROR: {ex.Message}");
+                }
+            }
+            return null;
+        }
+
+        /// <summary>COM 方式：直接向经典菜单栏注入弹出菜单（与AutoCAD经典方案一致）。</summary>
+        private static bool TryInjectViaCom()
+        {
+            try
+            {
+                dynamic acad = GetComApplication();
+                if (acad == null)
+                {
+                    App.Log("CuixManager: 未获取到COM应用对象，跳过COM注入。");
+                    return false;
+                }
+
+                dynamic menubar = acad.MenuBar;
+                dynamic menus = acad.MenuGroups;
+
+                dynamic mg = null;
+                try { mg = menus.Item(MenuGroupName); } catch { mg = null; }
+                if (mg == null)
+                {
+                    try { mg = menus.Add(MenuGroupName); }
+                    catch
+                    {
+                        try
+                        {
+                            mg = menus.GetType().InvokeMember(
+                                "Add", BindingFlags.InvokeMethod, null,
+                                menus, new object[] { MenuGroupName });
+                        }
+                        catch
+                        {
+                            // 无法建新组时挂到浩辰主菜单组 GCAD 下
+                            try { mg = menus.Item("GCAD"); } catch { mg = null; }
+                        }
+                    }
+                }
+                if (mg == null)
+                {
+                    App.Log("CuixManager: 无法取得浩辰CAD菜单组，跳过COM注入。");
+                    return false;
+                }
+
+                RemoveExistingMenuBarEntries(menubar);
+
+                dynamic popMenu = null;
+                try
+                {
+                    for (int i = 0; i < mg.Menus.Count; i++)
+                    {
+                        dynamic mm = mg.Menus.Item(i);
+                        if (string.Equals((string)mm.Name, MenuDisplayName, StringComparison.Ordinal))
+                        {
+                            popMenu = mm;
+                            break;
+                        }
+                    }
+                }
+                catch { }
+
+                if (popMenu == null)
+                {
+                    try { popMenu = mg.Menus.Add(MenuDisplayName); }
+                    catch
+                    {
+                        popMenu = mg.Menus.GetType().InvokeMember(
+                            "Add", BindingFlags.InvokeMethod, null,
+                            mg.Menus, new object[] { MenuDisplayName });
+                    }
+
+                    for (int i = 0; i < Items.Length; i++)
+                    {
+                        string label = Items[i].Name;
+                        string macro = Items[i].Command + " ";
+                        try { popMenu.AddMenuItem(i, label, macro); }
+                        catch
+                        {
+                            popMenu.GetType().InvokeMember(
+                                "AddMenuItem", BindingFlags.InvokeMethod, null,
+                                popMenu, new object[] { i, label, macro });
+                        }
+                    }
+                }
+
+                int idx = Math.Max(1, menubar.Count - 1);
+                try { popMenu.InsertInMenuBar(idx); }
+                catch
+                {
+                    popMenu.GetType().InvokeMember(
+                        "InsertInMenuBar", BindingFlags.InvokeMethod, null,
+                        popMenu, new object[] { idx });
+                }
+
+                App.Log($"CuixManager: 浩辰CAD弹出菜单已插入菜单栏位置 {idx}。");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                App.Log($"CuixManager.TryInjectViaCom ERROR: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static void RemoveExistingMenuBarEntries(dynamic menubar)
+        {
+            try
+            {
+                for (int sweep = 0; sweep < 5; sweep++)
+                {
+                    bool removed = false;
+                    int count = menubar.Count;
+                    for (int i = count; i >= 1; i--)
+                    {
+                        dynamic entry = null;
+                        string nm = null;
+                        try { entry = menubar.Item(i); nm = (string)entry.Name; }
+                        catch { continue; }
+                        if (!(nm == MenuGroupName || nm == MenuDisplayName)) continue;
+                        try
+                        {
+                            entry.RemoveFromMenuBar();
+                            removed = true;
+                            break;
+                        }
+                        catch (Exception ex)
+                        {
+                            App.Log($"CuixManager: 菜单栏第 {i} 位（{nm}）移除失败: {ex.Message}");
+                        }
+                    }
+                    if (!removed) break;
+                }
+            }
+            catch (Exception ex)
+            {
+                App.Log($"CuixManager.RemoveExistingMenuBarEntries ERROR: {ex.Message}");
+            }
+        }
+
+        private static bool TryRemoveFromMenuBarViaCom()
+        {
+            try
+            {
+                dynamic acad = GetComApplication();
+                if (acad == null) return false;
+                dynamic menubar = acad.MenuBar;
+                bool removed = false;
+                for (int i = menubar.Count; i >= 1; i--)
+                {
+                    dynamic entry = null;
+                    string nm = null;
+                    try { entry = menubar.Item(i); nm = (string)entry.Name; }
+                    catch { continue; }
+                    if (!(nm == MenuGroupName || nm == MenuDisplayName)) continue;
+                    try
+                    {
+                        entry.RemoveFromMenuBar();
+                        removed = true;
+                    }
+                    catch { }
+                }
+                return removed;
+            }
+            catch (Exception ex)
+            {
+                App.Log($"CuixManager.TryRemoveFromMenuBarViaCom ERROR: {ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>命令方式兜底：MENULOAD 随包分发的 XcTools_Menu.cuix，再用 MENUCMD 挂到菜单栏。</summary>
+        private static bool TryLoadCuix(Document doc)
+        {
+            try
+            {
+                string cuix = Path.Combine(App.PluginDir, CuixFileName);
+                MenuPackageBuilder.Build(cuix, CuixGroupName, MenuDisplayName, PopMenuUid, Items);
+                App.Log($"CuixManager: 浩辰CAD菜单包已重建: {cuix}");
+
+                Editor ed = doc.Editor;
+                try { ed.Command("MENUUNLOAD", CuixGroupName); } catch { }
+                ed.Command("MENULOAD", cuix);
+
+                string[] refs =
+                {
+                    $"P11={CuixGroupName}.{MenuDisplayName}",
+                    $"P11={CuixGroupName}.{PopMenuUid}",
+                    $"P11={CuixGroupName}.POP11",
+                };
+                foreach (string mac in refs)
+                {
+                    try { ed.Command("-MENUCMD", mac); return true; }
+                    catch { }
+                    try { ed.Command("MENUCMD", mac); return true; }
+                    catch { }
+                }
+
+                App.Log("CuixManager: MENULOAD 成功，但 MENUCMD 未能挂接菜单栏。");
+                return false;
+            }
+            catch (Exception ex)
+            {
+                App.Log($"CuixManager.TryLoadCuix ERROR: {ex.Message}");
+                return false;
+            }
+        }
+    }
+}
+#else
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Application;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.EditorInput;
@@ -212,155 +585,9 @@ namespace XcTools.Services
             return path;
         }
 
-        /// <summary>
-        /// 生成标准 .cuix（ZIP 容器）。文件结构以 AutoCAD 2026 官方 acad.CUIX /
-        /// AutoCAD 自行收编生成的骨架为模板，逐成员一致。
-        /// </summary>
         private static void BuildCuixPackage(string path)
         {
-            const string xmlDecl = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
-            const string ns = " xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\"";
-
-            string headerCui =
-                xmlDecl +
-                $"<CustSection{ns}>\n" +
-                "  <FileVersion MajorVersion=\"0\" MinorVersion=\"6\" IncrementalVersion=\"1\" UserVersion=\"1\" />\n" +
-                "  <Header>\n" +
-                "    <CommonConfiguration>\n" +
-                "      <CommonItems>\n" +
-                "        <ModifiedRev MajorVersion=\"25\" MinorVersion=\"1\" UserVersion=\"1\" />\n" +
-                "      </CommonItems>\n" +
-                "    </CommonConfiguration>\n" +
-                "  </Header>\n" +
-                "</CustSection>\n";
-
-            // ---- MenuGroup.cui：组名 + 全部菜单宏 ----
-            var mg = new StringBuilder();
-            mg.Append(xmlDecl);
-            mg.Append($"<MenuGroup{ns} Name=\"{MenuGroupName}\">\n");
-            mg.Append("  <MacroGroup Name=\"XcToolsMacros\" Citizen=\"A\">\n");
-            foreach (var (name, cmd, _) in Items)
-            {
-                mg.Append($"    <MenuMacro UID=\"ID_XC_{cmd}\">\n");
-                mg.Append("      <Macro type=\"Any\">\n");
-                mg.Append("        <Revision MajorVersion=\"16\" MinorVersion=\"2\" UserVersion=\"0\" />\n");
-                mg.Append("        <ModifiedRev MajorVersion=\"17\" MinorVersion=\"2\" UserVersion=\"0\" />\n");
-                mg.Append($"        <Name xlate=\"true\">{name}</Name>\n");
-                mg.Append($"        <Command>{MacroFor(cmd)}</Command>\n");
-                mg.Append("        <HelpString xlate=\"true\" />\n");
-                mg.Append("      </Macro>\n");
-                mg.Append("    </MenuMacro>\n");
-            }
-            mg.Append("  </MacroGroup>\n");
-            mg.Append("</MenuGroup>\n");
-
-            // ---- PopMenuRoot.cui：菜单栏弹出菜单 ----
-            var pr = new StringBuilder();
-            pr.Append(xmlDecl);
-            pr.Append($"<PopMenuRoot{ns}>\n");
-            pr.Append($"  <PopMenu hasDiesel=\"false\" UID=\"{PopMenuUid}\">\n");
-            pr.Append("    <ModifiedRev MajorVersion=\"25\" MinorVersion=\"1\" UserVersion=\"0\" />\n");
-            pr.Append("    <Alias>POP11</Alias>\n");
-            pr.Append($"    <Name xlate=\"true\">{MenuDisplayName}</Name>\n");
-            int i = 1;
-            foreach (var (name, cmd, sepAfter) in Items)
-            {
-                pr.Append($"    <PopMenuItem IsSeparator=\"false\" hasDiesel=\"false\" UID=\"PMI_XC_{i:D3}\">\n");
-                pr.Append("      <ModifiedRev MajorVersion=\"16\" MinorVersion=\"2\" UserVersion=\"0\" />\n");
-                pr.Append($"      <NameRef xlate=\"true\">{name}</NameRef>\n");
-                pr.Append("      <MenuItem>\n");
-                pr.Append($"        <MacroRef MenuMacroID=\"ID_XC_{cmd}\" />\n");
-                pr.Append("      </MenuItem>\n");
-                pr.Append("    </PopMenuItem>\n");
-                if (sepAfter)
-                {
-                    pr.Append("    <PopMenuItem IsSeparator=\"true\" hasDiesel=\"false\">\n");
-                    pr.Append("      <ModifiedRev MajorVersion=\"16\" MinorVersion=\"2\" UserVersion=\"0\" />\n");
-                    pr.Append("    </PopMenuItem>\n");
-                }
-                i++;
-            }
-            pr.Append("  </PopMenu>\n");
-            pr.Append("</PopMenuRoot>\n");
-
-            // ---- 空根存根（与 AutoCAD 收编骨架一致）----
-            string[] stubRoots =
-            {
-                "AcceleratorRoot", "DigitizerButtonRoot", "DoubleClickRoot",
-                "ImageMenuRoot", "MouseButtonRoot", "OverrideRoot",
-                "QuickAccessToolbarRoot", "QuickPropertiesRoot",
-                "RolloverTooltipRoot", "ScreenMenuRoot", "TabletMenuRoot",
-                "ToolbarRoot", "ToolPanelRoot"
-            };
-
-            string contentTypes =
-                "<?xml version=\"1.0\" encoding=\"utf-8\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"cui\" ContentType=\"text/xml\" /><Default Extension=\"xml\" ContentType=\"text/xml\" /><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\" /></Types>";
-
-            string rels =
-                "<?xml version=\"1.0\" encoding=\"utf-8\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
-                "<Relationship Type=\"CUI\" Target=\"/Header.cui\" Id=\"RXCTOOLS01\" />" +
-                "<Relationship Type=\"CUI\" Target=\"/WorkspaceRoot.cui\" Id=\"RXCTOOLS02\" />" +
-                "<Relationship Type=\"CUI\" Target=\"/MenuGroup.cui\" Id=\"RXCTOOLS03\" />" +
-                "<Relationship Type=\"CUI\" Target=\"/PopMenuRoot.cui\" Id=\"RXCTOOLS04\" />" +
-                "<Relationship Type=\"CUI\" Target=\"/LSPFiles.cui\" Id=\"RXCTOOLS05\" />" +
-                "<Relationship Type=\"CUI\" Target=\"/PanelSetRoot.cui\" Id=\"RXCTOOLS06\" />";
-            foreach (string r in stubRoots)
-                rels += $"<Relationship Type=\"CUI\" Target=\"/{r}.cui\" Id=\"RXCT_{r}\" />";
-            rels += "</Relationships>";
-
-            // ---- Menu_Package_Info.xml：包部件清单 ----
-            // AutoCAD 2025+ 的 CUIx 加载器依此枚举并装载各部件；
-            // 缺少该清单时 MenuGroup.cui 能加载（组存在）但 PopMenuRoot.cui
-            // 不会挂到组上（Menus.Count=0），菜单宏也无法正确绑定。
-            string now = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.ffffff+00:00");
-            var mpi = new StringBuilder();
-            mpi.Append(xmlDecl);
-            mpi.Append("<MenuPackageParts>\n");
-            mpi.Append($"  <PartData PartData_Name=\"/Header.cui\" PartData_Modified=\"{now}\" />\n");
-            mpi.Append($"  <PartData PartData_Name=\"/MenuGroup.cui\" PartData_Modified=\"{now}\" />\n");
-            mpi.Append($"  <PartData PartData_Name=\"/PopMenuRoot.cui\" PartData_Modified=\"{now}\" />\n");
-            mpi.Append($"  <PartData PartData_Name=\"/WorkspaceRoot.cui\" PartData_Modified=\"{now}\" />\n");
-            mpi.Append($"  <PartData PartData_Name=\"/LSPFiles.cui\" PartData_Modified=\"{now}\" />\n");
-            mpi.Append($"  <PartData PartData_Name=\"/PanelSetRoot.cui\" PartData_Modified=\"{now}\" />\n");
-            foreach (string r in stubRoots)
-                mpi.Append($"  <PartData PartData_Name=\"/{r}.cui\" PartData_Modified=\"{now}\" />\n");
-            mpi.Append($"  <PartData PartData_Name=\"/VirtualMNRRoot\" PartData_Modified=\"{now}\" />\n");
-            mpi.Append($"  <PartData PartData_Name=\"/Menu_Package_Info.xml\" PartData_Modified=\"{now}\" />\n");
-            mpi.Append("</MenuPackageParts>\n");
-
-            string workspaceRoot =
-                xmlDecl +
-                $"<WorkspaceRoot{ns}>\n  <WorkspaceConfigRoot />\n</WorkspaceRoot>\n";
-
-            string lspFiles = xmlDecl + $"<LSPFiles{ns} />\n";
-            string panelSet = xmlDecl +
-                $"<PanelSetRoot{ns}>\n  <ToolPanelSetRoot />\n</PanelSetRoot>\n";
-
-            // ---- 写 ZIP ----
-            using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write))
-            using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
-            {
-                WriteEntry(zip, "[Content_Types].xml", contentTypes);
-                WriteEntry(zip, "_rels/.rels", rels);
-                WriteEntry(zip, "Header.cui", headerCui);
-                WriteEntry(zip, "MenuGroup.cui", mg.ToString());
-                WriteEntry(zip, "PopMenuRoot.cui", pr.ToString());
-                WriteEntry(zip, "Menu_Package_Info.xml", mpi.ToString());
-                WriteEntry(zip, "WorkspaceRoot.cui", workspaceRoot);
-                WriteEntry(zip, "LSPFiles.cui", lspFiles);
-                WriteEntry(zip, "PanelSetRoot.cui", panelSet);
-                foreach (string r in stubRoots)
-                    WriteEntry(zip, $"{r}.cui", xmlDecl + $"<{r}{ns} />\n");
-            }
-        }
-
-        private static void WriteEntry(ZipArchive zip, string name, string content)
-        {
-            ZipArchiveEntry e = zip.CreateEntry(name, CompressionLevel.Optimal);
-            using (var w = new StreamWriter(e.Open(), new UTF8Encoding(false)))
-            {
-                w.Write(content);
-            }
+            MenuPackageBuilder.Build(path, MenuGroupName, MenuDisplayName, PopMenuUid, Items);
         }
 
         // --------------------------------------------------------------
@@ -733,3 +960,4 @@ namespace XcTools.Services
         }
     }
 }
+#endif

@@ -1,8 +1,8 @@
 # 🧰 小辰CAD工具箱
 
-> **AutoCAD 效率增强插件 — 七大专业图库 · 缩略图预览 · 连续插入 · 一次安装永久自动加载**
+> **AutoCAD / 浩辰CAD 效率增强插件 — 七大专业图库 · 缩略图预览 · 连续插入 · 一次安装永久自动加载**
 
-小辰CAD工具箱是一款专为 AutoCAD 设计的功能增强插件，帮助工程师和技术人员告别重复性绘图操作。内置建筑、结构、暖通、电气、给排水、装饰、通用七大专业图库，配合图库管理器、选图入库、搜索等实用功能，让图块调用从"翻文件夹、手动输入路径"变成"双击即插入"。
+小辰CAD工具箱 v1.1.0 是一款同时面向 AutoCAD（2021–2027）和浩辰CAD（2025+）的功能增强插件，帮助工程师和技术人员告别重复性绘图操作。内置建筑、结构、暖通、电气、给排水、装饰、通用七大专业图库，配合图库管理器、选图入库、搜索等实用功能，让图块调用从"翻文件夹、手动输入路径"变成"双击即插入"。两个平台共用同一套命令、图库数据和经典菜单栏，安装一次即可自动加载。
 
 <p align="center">
   <img src="src/assets/ScreenShot.png" alt="小辰CAD工具箱界面预览" width="800">
@@ -17,22 +17,27 @@
 - **⚡ 连续插入** — 同类型图块连点连插，效率翻倍
 - **📥 选图入库** — 图纸上的好块一键收进自己的图库，日积月累
 - **🔍 图块搜索** — 关键词秒定位，不用翻目录
-- **🔌 零侵入自动加载** — 装一次，每次开 AutoCAD 自动就绪
-- **🎯 经典菜单栏** — 兼容 AutoCAD 2021–2027 全系（简体/英文均可）
+- **🔌 零侵入自动加载** — 装一次，每次开 AutoCAD 或浩辰CAD 自动就绪
+- **🎯 经典菜单栏** — 兼容 AutoCAD 2021–2027 与浩辰CAD 2025+（简体/英文均可）
+- **浩辰命令兼容** — 浩辰CAD 2025+ 使用相同命令、WPF 图库窗口和经典菜单栏
 - **🚫 无冲突** — 与源泉设计、天正等其他插件互不干扰
 
 ## 📦 压缩包里有什么
 
 ```
-XcTools_v1.0.1/
+XcTools_v1.1.0/
 ├── net8/                          ← AutoCAD 2025 / 2026 / 2027 用
 │   ├── XcTools.dll
 │   ├── XcTools.deps.json
 │   └── XcTools.runtimeconfig.json
 ├── net48/                         ← AutoCAD 2021 / 2022 / 2023 / 2024 用
 │   └── XcTools.dll
+├── net8-gstar/                    ← 浩辰CAD 2025+ 用
+│   ├── XcTools.dll
+│   ├── XcTools.deps.json
+│   └── XcTools.runtimeconfig.json
 ├── library/                       ← 七大专业图库
-├── XcTools.lsp                    ← AutoLISP 加载器（双版本自动选 DLL）
+├── XcTools.lsp                    ← AutoLISP 加载器（按宿主和版本选 DLL）
 ├── 安装小辰CAD工具箱.bat           ← 一键注册自动加载（推荐）
 └── favicon.ico
 ```
@@ -42,35 +47,38 @@ XcTools_v1.0.1/
 | 项目 | 要求 |
 |------|------|
 | AutoCAD | 2021 – 2027（简体中文或英文版） |
+| 浩辰CAD | 2025+（net8；2024及更早版本不在本次支持范围） |
 | 操作系统 | Windows 10 / 11 |
-| .NET | 2025/2026 需 .NET 8.0 Runtime（AutoCAD 已自带） |
+| .NET | AutoCAD 2025+ 与浩辰CAD 2025+ 使用 .NET 8.0 Runtime |
 
 ## 🚀 安装（三选一，均支持永久自动加载）
 
 ### 方式一：一键安装 ⭐ 推荐
 
-1. 把整个 `XcTools_v1.0.1` 文件夹解压到一个**固定目录**（例如 `D:\XcTools`，不要放桌面或需要管理员权限的系统目录）
+1. 把整个 `XcTools_v1.1.0` 文件夹解压到一个**固定目录**（例如 `D:\XcTools`，不要放桌面或需要管理员权限的系统目录）
 2. 双击 **`安装小辰CAD工具箱.bat`**
-3. 重启 AutoCAD → 自动加载完成 ✅
+3. 重启 AutoCAD 或浩辰CAD → 自动加载完成 ✅
 
 ### 方式二：APPLOAD
 
-启动 AutoCAD → 输入 `APPLOAD` → 选择 `XcTools.lsp` → 点"加载"。
+启动 AutoCAD 或浩辰CAD → 输入 `APPLOAD` → 选择 `XcTools.lsp` → 点"加载"。
+
+浩辰CAD也可以输入 `NETLOAD`，直接选择 `net8-gstar/XcTools.dll`。
 
 ### 方式三：拖入
 
-把 `XcTools.lsp` 直接拖到 AutoCAD 绘图区。个别版本首次会弹一次定位窗口，选中本文件即可，之后永久自动。
+把 `XcTools.lsp` 直接拖到 AutoCAD 或浩辰CAD 绘图区。个别版本首次会弹一次定位窗口，选中本文件即可，之后永久自动。
 
-> 💡 三种方式都会自动把加载语句写入本机所有版本 AutoCAD 的 `acad.lsp`，之后每次启动任意版本（2021–2026）都会自动加载。
+> 💡 安装器会分别登记 AutoCAD 的 `acad.lsp` 和浩辰CAD的 `gcad.lsp`。加载器通过 `PRODUCT` 识别宿主，浩辰CAD 2024及更早版本会明确跳过，不会误载net8程序集。
 
 ## 🗑️ 卸载
 
-1. 在 AutoCAD 命令行输入 `XCTUNSET`（自动移除开机加载项）
-2. 关闭 AutoCAD，删除插件文件夹即可
+1. 在 AutoCAD 或浩辰CAD命令行输入 `XCTUNSET`（移除当前宿主的开机加载项）
+2. 关闭对应CAD，删除插件文件夹即可
 
 ## 📋 命令列表
 
-在命令行输入以下命令，或使用菜单栏「小辰CAD工具箱」：
+在命令行输入以下命令；AutoCAD 与浩辰CAD 均会自动加载菜单栏「小辰CAD工具箱」：
 
 | 命令 | 功能 |
 |------|------|
@@ -107,16 +115,32 @@ library/
 - 用 `XAD` 可以把图纸上选中的图块存入图库，日积月累形成专属图库
 - 图库路径可通过 `XSETLIBPATH` 修改（例如指向公司服务器的共享图库）
 
+## 从源码构建
+
+AutoCAD 构建保持不变：
+
+```powershell
+dotnet build XcTools.csproj -c Release
+```
+
+浩辰CAD 2025+ 构建需要先从官方2026 GRX SDK提取 `GcCoreMgd.dll`、`GcDbMgd.dll`、`GcMgd.dll` 到 `ref/gstar/net8/`，再执行：
+
+```powershell
+dotnet build XcTools.csproj -c Release -p:CadHost=GstarCAD -p:TargetFramework=net8.0-windows
+```
+
+浩辰输出位于 `bin/Release/gstar/net8.0-windows/`。厂商DLL仅用于编译引用，不应复制到发布包。
+
 ## ❓ 常见问题
 
 **Q：启动后菜单栏没有「小辰CAD工具箱」？**
-在命令行输入 `XLOADUI` 手动加载一次，之后会永久生效。
+输入 `XLOADUI` 或 `XCMENU` 手动加载一次。浩辰CAD请确认菜单栏已显示（`MENUBAR` 为 1）；若仍无菜单，可直接使用 `XTK`、`XCI`、`XCM`、`XAD` 等命令，功能不受影响。
 
 **Q：重启 AutoCAD 后没有自动加载？**
 确认没有把文件夹放在桌面、下载等临时位置；确认杀毒软件没有拦截 `XcTools.lsp` / `XcTools.dll`（建议将插件目录加入杀软白名单）。最简单的修复：双击 `安装小辰CAD工具箱.bat` 重新注册一次。
 
-**Q：AutoCAD 2021–2024 提示"未找到 XcTools.dll"？**
-说明发布包缺少 `net48` 文件夹（2025/2026/2027 用 `net8`，2021–2024 用 `net48`），请确认拿到了完整发布包。
+**Q：提示"未找到 XcTools.dll"？**
+AutoCAD 2025+ 使用 `net8`，2021–2024 使用 `net48`；浩辰CAD 2025+ 使用 `net8-gstar`。请确认发布包包含对应目录。浩辰CAD 2024及更早版本不在本次支持范围。
 
 **Q：缩略图不显示？**
 输入 `XCRF` 刷新缩略图缓存。

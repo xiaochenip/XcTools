@@ -1,8 +1,16 @@
+#if GSTARCAD
+using AcApp = Gssoft.Gscad.ApplicationServices.Application;
+using Gssoft.Gscad.ApplicationServices;
+using Gssoft.Gscad.DatabaseServices;
+using Gssoft.Gscad.EditorInput;
+using Gssoft.Gscad.Runtime;
+#else
 using AcApp = Autodesk.AutoCAD.ApplicationServices.Application;
 using Autodesk.AutoCAD.ApplicationServices;
 using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.EditorInput;
 using Autodesk.AutoCAD.Runtime;
+#endif
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -60,7 +68,7 @@ namespace XcTools
             {
                 string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
                 string name = Path.GetFileName(dir);
-                if (name == "net8" || name == "net48")
+                if (name == "net8" || name == "net48" || name == "net8-gstar")
                 {
                     string parent = Path.GetDirectoryName(dir);
                     if (!string.IsNullOrEmpty(parent)) return parent;
@@ -111,7 +119,7 @@ namespace XcTools
                 InitializeLibrary();
                 Log($"Step 1: Library initialized. Path: {LibraryPath}");
 
-                Log("Step 1.5: Registering auto-loader (acad.lsp)...");
+                Log("Step 1.5: Registering auto-loader...");
                 RegisterAutoLoader();
                 
                 Log("Step 2: Getting document...");
@@ -122,7 +130,7 @@ namespace XcTools
                     Log("Step 2: Document found, editor assigned.");
                     
                     ed.WriteMessage("\n========================================");
-                    ed.WriteMessage("\n小辰CAD工具箱 v1.0.1 已加载！");
+                    ed.WriteMessage("\n小辰CAD工具箱 v1.1.0 已加载！");
                     ed.WriteMessage("\n========================================");
                     ed.WriteMessage("\n使用命令:");
                     ed.WriteMessage("\n  XCH         - 命令列表");
@@ -132,8 +140,14 @@ namespace XcTools
                     ed.WriteMessage("\n  XAD         - 选图入库");
                     ed.WriteMessage("\n  XSETLIBPATH - 设置图库路径");
                     ed.WriteMessage("\n  XLIBPATH    - 查看当前图库路径");
+#if GSTARCAD
                     ed.WriteMessage("\n  XLOADUI     - 加载菜单栏界面");
                     ed.WriteMessage("\n  XCMENU      - 加载菜单栏");
+                    ed.WriteMessage("\n  XCQ         - 快捷操作");
+#else
+                    ed.WriteMessage("\n  XLOADUI     - 加载菜单栏界面");
+                    ed.WriteMessage("\n  XCMENU      - 加载菜单栏");
+#endif
                     ed.WriteMessage("\n========================================");
                 }
                 else
@@ -252,16 +266,23 @@ namespace XcTools
 
                 string[] roots = new[] { Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                                          Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) };
+#if GSTARCAD
+                const string vendorDir = "Gstarsoft";
+                const string startupFileName = "gcad.lsp";
+#else
+                const string vendorDir = "Autodesk";
+                const string startupFileName = "acad.lsp";
+#endif
                 foreach (string root in roots)
                 {
                     if (string.IsNullOrEmpty(root)) continue;
-                    string ad = Path.Combine(root, "Autodesk");
+                    string ad = Path.Combine(root, vendorDir);
                     if (!Directory.Exists(ad)) continue;
                     foreach (string supportDir in Directory.EnumerateDirectories(ad, "Support", SearchOption.AllDirectories))
                     {
                         // 不按版本过滤：写入本机全部 AutoCAD（2021-2026）的 Support 目录，
                         // 每个版本的 AutoCAD 启动时各自加载 acad.lsp → 由 LSP 按版本选 net8/net48 DLL
-                        string acadLsp = Path.Combine(supportDir, "acad.lsp");
+                        string acadLsp = Path.Combine(supportDir, startupFileName);
                         try
                         {
                             string content = File.Exists(acadLsp) ? File.ReadAllText(acadLsp) : "";
@@ -303,14 +324,21 @@ namespace XcTools
             {
                 string[] roots = new[] { Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                                          Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) };
+#if GSTARCAD
+                const string vendorDir = "Gstarsoft";
+                const string startupFileName = "gcad.lsp";
+#else
+                const string vendorDir = "Autodesk";
+                const string startupFileName = "acad.lsp";
+#endif
                 foreach (string root in roots)
                 {
                     if (string.IsNullOrEmpty(root)) continue;
-                    string ad = Path.Combine(root, "Autodesk");
+                    string ad = Path.Combine(root, vendorDir);
                     if (!Directory.Exists(ad)) continue;
                     foreach (string supportDir in Directory.EnumerateDirectories(ad, "Support", SearchOption.AllDirectories))
                     {
-                        string acadLsp = Path.Combine(supportDir, "acad.lsp");
+                        string acadLsp = Path.Combine(supportDir, startupFileName);
                         if (!File.Exists(acadLsp)) continue;
                         try
                         {
