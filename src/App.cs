@@ -68,7 +68,7 @@ namespace XcTools
             {
                 string dir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
                 string name = Path.GetFileName(dir);
-                if (name == "net8" || name == "net48" || name == "net8-gstar")
+                if (name == "net8" || name == "net48" || name == "net8-gstar" || name == "net48-gstar")
                 {
                     string parent = Path.GetDirectoryName(dir);
                     if (!string.IsNullOrEmpty(parent)) return parent;
@@ -121,6 +121,12 @@ namespace XcTools
 
                 Log("Step 1.5: Registering auto-loader...");
                 RegisterAutoLoader();
+
+#if GSTARCAD
+                // 还原被早期版本改过的 PDF 打印设备配置（若有 .xctools.bak）
+                Log("Step 1.6: Restoring GstarCAD PDF device config...");
+                PlotService.RestoreGstarPdfConfig();
+#endif
                 
                 Log("Step 2: Getting document...");
                 Document doc = AcApp.DocumentManager.MdiActiveDocument;
@@ -130,7 +136,7 @@ namespace XcTools
                     Log("Step 2: Document found, editor assigned.");
                     
                     ed.WriteMessage("\n========================================");
-                    ed.WriteMessage("\n小辰CAD工具箱 v1.1.0 已加载！");
+                    ed.WriteMessage("\n小辰CAD工具箱 v1.2.0 已加载！");
                     ed.WriteMessage("\n========================================");
                     ed.WriteMessage("\n使用命令:");
                     ed.WriteMessage("\n  XCH         - 命令列表");
@@ -138,6 +144,7 @@ namespace XcTools
                     ed.WriteMessage("\n  XCI         - 插入图块");
                     ed.WriteMessage("\n  XCM         - 连续插入");
                     ed.WriteMessage("\n  XAD         - 选图入库");
+                    ed.WriteMessage("\n  XCP         - 批量打印");
                     ed.WriteMessage("\n  XSETLIBPATH - 设置图库路径");
                     ed.WriteMessage("\n  XLIBPATH    - 查看当前图库路径");
 #if GSTARCAD

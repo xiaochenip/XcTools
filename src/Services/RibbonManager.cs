@@ -99,7 +99,15 @@ namespace XcTools.Services
                     }
                 ));
 
-                // 5) 系统面板
+                // 5) 打印面板
+                tab.Panels.Add(BuildPanel("打印",
+                    new RibbonButton[]
+                    {
+                        MakeButton("批量打印", "_XCP", "框选图框，批量输出为 PDF"),
+                    }
+                ));
+
+                // 6) 系统面板
                 tab.Panels.Add(BuildPanel("系统",
                     new RibbonButton[]
                     {
@@ -109,7 +117,7 @@ namespace XcTools.Services
                     }
                 ));
 
-                // 6) 添加到 Ribbon 并激活
+                // 7) 添加到 Ribbon 并激活
                 rc.Tabs.Add(tab);
                 try { tab.IsActive = true; } catch { }
 

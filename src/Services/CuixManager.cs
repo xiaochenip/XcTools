@@ -31,7 +31,8 @@ namespace XcTools.Services
         {
             ("图库管理", "XTK", false),
             ("连续插入", "XCM", false),
-            ("选图入库", "XCAD", true),
+            ("选图入库", "XCAD", false),
+            ("批量打印", "XCP", true),
             ("命令列表", "XCH", false),
             ("帮助",     "XHP",  true),
             ("卸载",     "XCTUNSET", false),
@@ -414,6 +415,7 @@ namespace XcTools.Services
         private static readonly (string Name, string Command, bool SepAfter)[] Items =
         {
             ("图库管理",   "XTK",   false),
+            ("批量打印",   "XCP",   true),
             ("命令列表",   "XCH",   false),
             ("帮助",       "XHP",   false),
             ("卸载",       "XCTUNSET",   false),

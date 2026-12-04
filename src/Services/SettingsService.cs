@@ -106,6 +106,46 @@ namespace XcTools.Services
         [XmlElement("LibraryPath")]
         public string LibraryPath { get; set; }
 
+        /// <summary>批量打印：上次使用的输出目录</summary>
+        [XmlElement("BatchPlotOutputDir")]
+        public string BatchPlotOutputDir { get; set; }
+
+        /// <summary>批量打印：文件命名规则</summary>
+        [XmlElement("BatchPlotNamePattern")]
+        public string BatchPlotNamePattern { get; set; }
+
+        /// <summary>批量打印：图框外扩边距（毫米）</summary>
+        [XmlElement("BatchPlotMargin")]
+        public double BatchPlotMargin { get; set; }
+
+        /// <summary>批量打印：是否使用合并模式</summary>
+        [XmlElement("BatchPlotMerge")]
+        public bool BatchPlotMerge { get; set; }
+
+        /// <summary>批量打印：输出打印设备</summary>
+        [XmlElement("BatchPlotDevice")]
+        public string BatchPlotDevice { get; set; }
+
+        /// <summary>批量打印：打印样式表</summary>
+        [XmlElement("BatchPlotStyle")]
+        public string BatchPlotStyle { get; set; }
+
+        /// <summary>批量打印：合并文件名</summary>
+        [XmlElement("BatchPlotMergeName")]
+        public string BatchPlotMergeName { get; set; }
+
+        /// <summary>批量打印：图幅（自动为空）</summary>
+        [XmlElement("BatchPlotPaperSize")]
+        public string BatchPlotPaperSize { get; set; }
+
+        /// <summary>批量打印：方向（自动为空）</summary>
+        [XmlElement("BatchPlotOrientation")]
+        public string BatchPlotOrientation { get; set; }
+
+        /// <summary>批量打印：是否打印线宽</summary>
+        [XmlElement("BatchPlotPrintLineweights")]
+        public bool BatchPlotPrintLineweights { get; set; } = true;
+
         public AppSettings()
         {
             LibraryPath = null;

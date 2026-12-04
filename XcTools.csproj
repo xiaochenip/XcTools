@@ -6,10 +6,13 @@
   <PropertyGroup>
     <CadHost Condition="'$(CadHost)' == ''">AutoCAD</CadHost>
     <Net48Available Condition="'$(CadHost)' == 'AutoCAD' AND Exists('ref\net48\acmgd.dll') AND Exists('ref\net48\acdbmgd.dll')">true</Net48Available>
+    <!-- 浩辰CAD 2025 使用 .NET Framework 4.8 的 Gc* API；2026+ 使用 .NET 8 -->
+    <GstarNet48Available Condition="'$(CadHost)' == 'GstarCAD' AND Exists('ref\gstar\net48\GcCoreMgd.dll') AND Exists('ref\gstar\net48\GcDbMgd.dll') AND Exists('ref\gstar\net48\GcMgd.dll')">true</GstarNet48Available>
   </PropertyGroup>
 
   <PropertyGroup>
-    <TargetFrameworks Condition="'$(CadHost)' == 'GstarCAD'">net8.0-windows</TargetFrameworks>
+    <TargetFrameworks Condition="'$(CadHost)' == 'GstarCAD' AND '$(GstarNet48Available)' == 'true'">net8.0-windows;net48</TargetFrameworks>
+    <TargetFrameworks Condition="'$(CadHost)' == 'GstarCAD' AND '$(GstarNet48Available)' != 'true'">net8.0-windows</TargetFrameworks>
     <TargetFrameworks Condition="'$(CadHost)' == 'AutoCAD' AND '$(Net48Available)' == 'true'">net8.0-windows;net48</TargetFrameworks>
     <TargetFrameworks Condition="'$(CadHost)' == 'AutoCAD' AND '$(Net48Available)' != 'true'">net8.0-windows</TargetFrameworks>
     <UseWPF>true</UseWPF>
@@ -19,7 +22,7 @@
     <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
     <AssemblyName>XcTools</AssemblyName>
     <RootNamespace>XcTools</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <OutputPath Condition="'$(CadHost)' == 'AutoCAD'">bin\$(Configuration)\$(TargetFramework)\</OutputPath>
     <OutputPath Condition="'$(CadHost)' == 'GstarCAD'">bin\$(Configuration)\gstar\$(TargetFramework)\</OutputPath>
     <IntermediateOutputPath Condition="'$(CadHost)' == 'AutoCAD'">obj\$(Configuration)\$(TargetFramework)\</IntermediateOutputPath>
@@ -93,7 +96,7 @@
     <Reference Include="System.IO.Compression.FileSystem" Condition="'$(CadHost)' == 'AutoCAD' AND '$(TargetFramework)' == 'net48'" />
   </ItemGroup>
 
-  <!-- ============ net8 目标：浩辰CAD 2025+ ============ -->
+  <!-- ============ net8 / net48 目标：浩辰CAD ============ -->
   <ItemGroup Condition="'$(CadHost)' == 'GstarCAD'">
     <Reference Include="GcCoreMgd" Condition="'$(TargetFramework)' == 'net8.0-windows' AND Exists('ref\gstar\net8\GcCoreMgd.dll')">
       <HintPath>ref\gstar\net8\GcCoreMgd.dll</HintPath>
@@ -107,14 +110,36 @@
       <HintPath>ref\gstar\net8\GcMgd.dll</HintPath>
       <Private>False</Private>
     </Reference>
+
+    <!-- 浩辰CAD 2025：.NET Framework 4.8 -->
+    <Reference Include="GcCoreMgd48" Condition="'$(TargetFramework)' == 'net48' AND Exists('ref\gstar\net48\GcCoreMgd.dll')">
+      <HintPath>ref\gstar\net48\GcCoreMgd.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="GcDbMgd48" Condition="'$(TargetFramework)' == 'net48' AND Exists('ref\gstar\net48\GcDbMgd.dll')">
+      <HintPath>ref\gstar\net48\GcDbMgd.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="GcMgd48" Condition="'$(TargetFramework)' == 'net48' AND Exists('ref\gstar\net48\GcMgd.dll')">
+      <HintPath>ref\gstar\net48\GcMgd.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+
+    <!-- net48 额外框架程序集（InputBox 用 VB；dynamic 用 Microsoft.CSharp；.cuix ZIP 生成需要压缩） -->
+    <Reference Include="Microsoft.VisualBasic" Condition="'$(TargetFramework)' == 'net48'" />
+    <Reference Include="Microsoft.CSharp" Condition="'$(TargetFramework)' == 'net48'" />
+    <Reference Include="System.IO.Compression" Condition="'$(TargetFramework)' == 'net48'" />
+    <Reference Include="System.IO.Compression.FileSystem" Condition="'$(TargetFramework)' == 'net48'" />
   </ItemGroup>
 
   <Target Name="ValidateCadHost" BeforeTargets="ResolveReferences">
     <Error Condition="'$(CadHost)' != 'AutoCAD' AND '$(CadHost)' != 'GstarCAD'" Text="不支持的 CadHost='$(CadHost)'，仅允许 AutoCAD 或 GstarCAD。" />
-    <Error Condition="'$(CadHost)' == 'GstarCAD' AND '$(TargetFramework)' != 'net8.0-windows'" Text="浩辰CAD首版仅支持 TargetFramework=net8.0-windows（浩辰CAD 2025+）。" />
-    <Error Condition="'$(CadHost)' == 'GstarCAD' AND !Exists('ref\gstar\net8\GcCoreMgd.dll')" Text="缺少浩辰引用 ref\gstar\net8\GcCoreMgd.dll，请从官方2026 SDK提取。" />
-    <Error Condition="'$(CadHost)' == 'GstarCAD' AND !Exists('ref\gstar\net8\GcDbMgd.dll')" Text="缺少浩辰引用 ref\gstar\net8\GcDbMgd.dll，请从官方2026 SDK提取。" />
-    <Error Condition="'$(CadHost)' == 'GstarCAD' AND !Exists('ref\gstar\net8\GcMgd.dll')" Text="缺少浩辰引用 ref\gstar\net8\GcMgd.dll，请从官方2026 SDK提取。" />
+    <Error Condition="'$(CadHost)' == 'GstarCAD' AND '$(TargetFramework)' == 'net8.0-windows' AND !Exists('ref\gstar\net8\GcCoreMgd.dll')" Text="缺少浩辰引用 ref\gstar\net8\GcCoreMgd.dll，请从官方2026 SDK提取。" />
+    <Error Condition="'$(CadHost)' == 'GstarCAD' AND '$(TargetFramework)' == 'net8.0-windows' AND !Exists('ref\gstar\net8\GcDbMgd.dll')" Text="缺少浩辰引用 ref\gstar\net8\GcDbMgd.dll，请从官方2026 SDK提取。" />
+    <Error Condition="'$(CadHost)' == 'GstarCAD' AND '$(TargetFramework)' == 'net8.0-windows' AND !Exists('ref\gstar\net8\GcMgd.dll')" Text="缺少浩辰引用 ref\gstar\net8\GcMgd.dll，请从官方2026 SDK提取。" />
+    <Error Condition="'$(CadHost)' == 'GstarCAD' AND '$(TargetFramework)' == 'net48' AND !Exists('ref\gstar\net48\GcCoreMgd.dll')" Text="缺少浩辰引用 ref\gstar\net48\GcCoreMgd.dll（浩辰CAD 2025 SDK）。" />
+    <Error Condition="'$(CadHost)' == 'GstarCAD' AND '$(TargetFramework)' == 'net48' AND !Exists('ref\gstar\net48\GcDbMgd.dll')" Text="缺少浩辰旧版引用 ref\gstar\net48\GcDbMgd.dll（浩辰CAD 2025 SDK）。" />
+    <Error Condition="'$(CadHost)' == 'GstarCAD' AND '$(TargetFramework)' == 'net48' AND !Exists('ref\gstar\net48\GcMgd.dll')" Text="缺少浩辰旧版引用 ref\gstar\net48\GcMgd.dll（浩辰CAD 2025 SDK）。" />
   </Target>
 
   <!-- 自动搜索AutoCAD安装目录的目标（仅 net8 目标使用） -->

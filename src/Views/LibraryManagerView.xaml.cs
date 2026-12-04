@@ -278,7 +278,11 @@ namespace XcTools.Views
             }
             
             fileListView.ItemsSource = currentPageItems;
-            
+
+            // 列表载入后重新计算卡片尺寸（首次显示时 WrapPanel 可能尚未生成）
+            Dispatcher.BeginInvoke(new Action(UpdateCardSize),
+                System.Windows.Threading.DispatcherPriority.Loaded);
+
             UpdatePageButtonStates();
         }
         
@@ -1178,27 +1182,53 @@ namespace XcTools.Views
             this.Close();
         }
 
+        private void FileListView_Loaded(object sender, RoutedEventArgs e)
+        {
+            UpdateCardSize();
+        }
+
         /// <summary>
         /// 列表尺寸变化时，根据可用宽度动态计算每行卡片数，
-        /// 让卡片充满整个宽度，消除两侧留白。
+        /// 让卡片充满整个宽度，消除右侧留白。
         /// </summary>
         private void FileListView_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            double available = fileListView.ActualWidth;
-            if (available <= 0) return;
+            UpdateCardSize();
+        }
+
+        /// <summary>按列表实际可用宽度重新计算卡片尺寸。</summary>
+        private void UpdateCardSize()
+        {
+            if (fileListView == null) return;
 
             // 从可视化树中找到 WrapPanel（在 ItemsPanelTemplate 内，不能直接 x:Name）
             var wrapPanel = FindDescendant<System.Windows.Controls.WrapPanel>(fileListView);
             if (wrapPanel == null) return;
 
-            // 减去 ScrollViewer 垂直滚动条宽度（约 18）
-            double usable = available - 18;
-            if (usable <= 0) return;
+            // 使用 ScrollViewer 的视口宽度：已排除可见滚动条，避免多扣宽度造成右侧留白
+            var scrollViewer = FindDescendant<System.Windows.Controls.ScrollViewer>(fileListView);
+            double available;
+            if (scrollViewer != null && scrollViewer.ViewportWidth > 0)
+            {
+                available = scrollViewer.ViewportWidth;
+            }
+            else
+            {
+                available = fileListView.ActualWidth;
+                if (scrollViewer != null &&
+                    scrollViewer.ComputedVerticalScrollBarVisibility == Visibility.Visible)
+                {
+                    available -= SystemParameters.VerticalScrollBarWidth;
+                }
+            }
 
-            // 最小卡片宽度（含 Margin），保证缩略图清晰可见
-            const double MinCard = 130;
-            int columns = Math.Max(1, (int)Math.Floor(usable / MinCard));
-            double itemWidth = usable / columns;
+            if (available <= 0) return;
+
+            // 最小卡片宽度（含边距），默认一行可容纳 5 个
+            const double MinCard = 120;
+            int columns = Math.Max(1, (int)Math.Floor(available / MinCard));
+            double itemWidth = Math.Floor(available / columns);
+            if (itemWidth < 1) return;
 
             wrapPanel.ItemWidth = itemWidth;
             wrapPanel.ItemHeight = itemWidth; // 保持正方形卡片

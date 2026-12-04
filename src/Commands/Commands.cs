@@ -20,6 +20,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using XcTools.Models;
 using XcTools.Services;
 using XcTools.Views;
 
@@ -287,6 +288,126 @@ namespace XcTools.Commands
         public void OpenQuickActionsAlias()
         {
             OpenQuickActions();
+        }
+
+        // 批量打印（XCP）：框选图框 -> 面板确认 -> 输出文件
+        [CommandMethod("XCP", CommandFlags.Modal)]
+        public void BatchPlot()
+        {
+            Document doc = AcApp.DocumentManager.MdiActiveDocument;
+            Editor ed = doc == null ? null : doc.Editor;
+            if (ed == null)
+            {
+                System.Windows.MessageBox.Show("请先打开一个图纸文件，再使用批量打印。",
+                    "小辰CAD工具箱", System.Windows.MessageBoxButton.OK,
+                    System.Windows.MessageBoxImage.Information);
+                return;
+            }
+
+            try
+            {
+                PromptSelectionOptions options = new PromptSelectionOptions();
+                options.MessageForAdding = "\n请选择图框（可框选，支持块参照或闭合多段线）: ";
+                PromptSelectionResult selection = ed.GetSelection(options);
+                if (selection.Status != PromptStatus.OK || selection.Value == null)
+                {
+                    return;
+                }
+
+                List<PlotSheet> sheets = SheetDetector.Detect(doc, selection.Value.GetObjectIds());
+                if (sheets.Count == 0)
+                {
+                    ed.WriteMessage("\n未识别到图框。请确保所选对象为块参照或闭合多段线（图框）。");
+                    return;
+                }
+
+                BatchPlotView view = new BatchPlotView(sheets, GetDefaultPlotDirectory(doc));
+                bool? confirmed = view.ShowDialog();
+                if (confirmed != true || view.SelectedSheets == null || view.SelectedSheets.Count == 0)
+                {
+                    return;
+                }
+
+                ed.WriteMessage($"\n开始批量打印，共 {view.SelectedSheets.Count} 张图纸...");
+                BatchPlotResult result = PlotService.Plot(
+                    doc,
+                    view.SelectedSheets,
+                    view.Options,
+                    message => ed.WriteMessage("\n" + message));
+
+                ed.WriteMessage("\n================ 批量打印完成 ================");
+                ed.WriteMessage($"\n成功: {result.Success}    失败: {result.Failed}");
+                if (!string.IsNullOrEmpty(result.MergedFilePath))
+                {
+                    ed.WriteMessage($"\n合并文件: {result.MergedFilePath}");
+                }
+                else if (result.Success > 0)
+                {
+                    ed.WriteMessage($"\n输出目录: {view.Options.OutputDirectory}");
+                }
+
+                foreach (string error in result.Errors)
+                {
+                    ed.WriteMessage("\n  - " + error);
+                    App.Log("XCP 打印失败: " + error);
+                }
+
+                if (result.Failed > 0 || result.Success == 0)
+                {
+                    string detail = result.Errors.Count == 0
+                        ? "请查看命令行提示。"
+                        : string.Join("\r\n", result.Errors.Take(8));
+                    System.Windows.MessageBox.Show(
+                        $"批量打印完成，成功 {result.Success} 张，失败 {result.Failed} 张。\r\n\r\n{detail}",
+                        "小辰CAD工具箱 - 批量打印",
+                        System.Windows.MessageBoxButton.OK,
+                        System.Windows.MessageBoxImage.Warning);
+                }
+            }
+            catch (System.Exception ex)
+            {
+                App.Log($"XCP ERROR: {ex.Message}\r\n{ex.StackTrace}");
+                ed.WriteMessage($"\n批量打印错误: {ex.Message}");
+            }
+        }
+
+        // 诊断：把打印设备与纸张列表写入 XcTools.log，便于排查纸张/白边问题
+        [CommandMethod("XCPMEDIA", CommandFlags.Modal)]
+        public void DumpPlotMedia()
+        {
+            Document doc = AcApp.DocumentManager.MdiActiveDocument;
+            Editor ed = doc == null ? null : doc.Editor;
+            try
+            {
+                PlotService.DumpMediaList();
+                ed?.WriteMessage("\n已把打印设备与纸张列表写入 XcTools.log。");
+            }
+            catch (System.Exception ex)
+            {
+                App.Log($"XCPMEDIA ERROR: {ex.Message}\r\n{ex.StackTrace}");
+                ed?.WriteMessage($"\n导出纸张列表错误: {ex.Message}");
+            }
+        }
+
+        private static string GetDefaultPlotDirectory(Document doc)
+        {
+            try
+            {
+                string name = doc == null ? null : doc.Name;
+                if (!string.IsNullOrEmpty(name))
+                {
+                    string directory = Path.GetDirectoryName(name);
+                    if (!string.IsNullOrEmpty(directory) && Directory.Exists(directory))
+                    {
+                        return directory;
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         }
 
         // XTK - 打开/关闭图库主界面
@@ -997,6 +1118,7 @@ namespace XcTools.Commands
 [-]
 [连续插入]^C^C_XCM
 [选图入库]^C^C_XCAD
+[批量打印]^C^C_XCP
 [-]
 [搜索图块]^C^C_XCFD
 [刷新缩略图]^C^C_XCRF
@@ -1063,6 +1185,7 @@ namespace XcTools.Commands
                 ed.WriteMessage("\n  XTK - 打开图库管理");
                 ed.WriteMessage("  XCM - 连续插入");
                 ed.WriteMessage("  XCAD - 选图入库");
+                ed.WriteMessage("  XCP - 批量打印");
                 ed.WriteMessage("  XHP - 帮助");
             }
             catch (System.Exception ex)
